@@ -1,10 +1,11 @@
 #include <stdio.h>
 #include <string.h>
 
-int print_file(char *filename);
+int print_file(char *filename, int flag_n, int flag_b, int *line_number,
+               int *new_line);
 
 int main(int argc, char *argv[]) {
-  // отладочный раздел
+  /* отладочный раздел
   printf("\n===========Отладочная информация===========\n");
   printf("argc= %d\n", argc);
 
@@ -12,16 +13,20 @@ int main(int argc, char *argv[]) {
     printf("argv[%d] = %s\n", count, argv[count]);
   }
   printf("===========Отладочная информация===========\n\n");
-  // отладочный раздел
+   отладочный раздел */
 
   int exit_status = 0;
   int flag_n = 0;
+  int flag_b = 0;
+  int line_number = 1;
+  int new_line = 1;
 
   for (int i = 1; i < argc; i++) {
     if (*argv[i] == '-') {
       if (strcmp(argv[i], "-n") == 0) {
         flag_n = 1;
-        printf("flag_n = %d\n", flag_n);
+      } else if (strcmp(argv[i], "-b") == 0) {
+        flag_b = 1;
       } else {
         printf("Введен не действительный флаг\n");
         exit_status = 1;
@@ -36,7 +41,7 @@ int main(int argc, char *argv[]) {
       if (*argv[i] != '-') {
         file_found = 1;
 
-        if (print_file(argv[i]) == 1) {
+        if (print_file(argv[i], flag_n, flag_b, &line_number, &new_line) == 1) {
           exit_status = 1;
         }
       }
@@ -51,7 +56,8 @@ int main(int argc, char *argv[]) {
   return exit_status;
 }
 
-int print_file(char *filename) {
+int print_file(char *filename, int flag_n, int flag_b, int *line_number,
+               int *new_line) {
   int exit_status = 0;
   FILE *file = fopen(filename, "r");
 
@@ -60,15 +66,24 @@ int print_file(char *filename) {
     exit_status = 1;
 
   } else {
-    printf("Файл открыт\n");
+    // printf("Файл открыт\n");
     int ch = fgetc(file);
 
     while (ch != EOF) {
+      if ((flag_n == 1 || flag_b == 1) && *new_line == 1 &&
+          !(flag_b == 1 && ch == '\n')) {
+        printf("%6d\t", *line_number);
+        (*line_number)++;
+        *new_line = 0;
+      }
+      if (ch == '\n') {
+        *new_line = 1;
+      }
       putchar(ch);
       ch = fgetc(file);
     }
-
     fclose(file);
   }
+
   return exit_status;
 }
