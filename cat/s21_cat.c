@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <string.h>
 
-int print_file(char *filename, int flag_n, int flag_b, int *line_number,
-               int *new_line);
+int print_file(char *filename, int flag_n, int flag_b, int flag_s, int flag_E,
+               int *line_number, int *new_line, int *check_empty_count);
 
 int main(int argc, char *argv[]) {
   /* отладочный раздел
@@ -18,8 +18,11 @@ int main(int argc, char *argv[]) {
   int exit_status = 0;
   int flag_n = 0;
   int flag_b = 0;
+  int flag_s = 0;
+  int flag_E = 0;
   int line_number = 1;
   int new_line = 1;
+  int check_empty_count = 1;  // Счетчик проверки пустых строк
 
   for (int i = 1; i < argc; i++) {
     if (*argv[i] == '-') {
@@ -27,6 +30,10 @@ int main(int argc, char *argv[]) {
         flag_n = 1;
       } else if (strcmp(argv[i], "-b") == 0) {
         flag_b = 1;
+      } else if (strcmp(argv[i], "-s") == 0) {
+        flag_s = 1;
+      } else if (strcmp(argv[i], "-E") == 0) {
+        flag_E = 1;
       } else {
         printf("Введен не действительный флаг\n");
         exit_status = 1;
@@ -41,7 +48,8 @@ int main(int argc, char *argv[]) {
       if (*argv[i] != '-') {
         file_found = 1;
 
-        if (print_file(argv[i], flag_n, flag_b, &line_number, &new_line) == 1) {
+        if (print_file(argv[i], flag_n, flag_b, flag_s, flag_E, &line_number,
+                       &new_line, &check_empty_count) == 1) {
           exit_status = 1;
         }
       }
@@ -56,8 +64,8 @@ int main(int argc, char *argv[]) {
   return exit_status;
 }
 
-int print_file(char *filename, int flag_n, int flag_b, int *line_number,
-               int *new_line) {
+int print_file(char *filename, int flag_n, int flag_b, int flag_s, int flag_E,
+               int *line_number, int *new_line, int *check_empty_count) {
   int exit_status = 0;
   FILE *file = fopen(filename, "r");
 
@@ -70,16 +78,37 @@ int print_file(char *filename, int flag_n, int flag_b, int *line_number,
     int ch = fgetc(file);
 
     while (ch != EOF) {
+      int skip_char = 0;
+
+      if (ch == '\n') {
+        (*check_empty_count)++;
+      } else {
+        *check_empty_count = 0;
+      }
+
+      if (flag_s == 1 && *check_empty_count > 2) {
+        skip_char = 1;
+      }
+
       if ((flag_n == 1 || flag_b == 1) && *new_line == 1 &&
-          !(flag_b == 1 && ch == '\n')) {
+          !(flag_b == 1 && ch == '\n') && skip_char == 0) {
         printf("%6d\t", *line_number);
         (*line_number)++;
         *new_line = 0;
       }
+
+      if (flag_E == 1 && ch == '\n' && skip_char == 0) {
+        printf("$");
+      }
+
       if (ch == '\n') {
         *new_line = 1;
       }
-      putchar(ch);
+
+      if (skip_char == 0) {
+        putchar(ch);
+      }
+
       ch = fgetc(file);
     }
     fclose(file);
