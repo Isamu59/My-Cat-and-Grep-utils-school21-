@@ -2,7 +2,8 @@
 #include <string.h>
 
 int print_file(char *filename, int flag_n, int flag_b, int flag_s, int flag_E,
-               int *line_number, int *new_line, int *check_empty_count);
+               int flag_T, int flag_v, int *line_number, int *new_line,
+               int *check_empty_count);
 
 int main(int argc, char *argv[]) {
   /* отладочный раздел
@@ -20,6 +21,8 @@ int main(int argc, char *argv[]) {
   int flag_b = 0;
   int flag_s = 0;
   int flag_E = 0;
+  int flag_T = 0;
+  int flag_v = 0;  // используется для v, e, t
   int line_number = 1;
   int new_line = 1;
   int check_empty_count = 1;  // Счетчик проверки пустых строк
@@ -34,6 +37,16 @@ int main(int argc, char *argv[]) {
         flag_s = 1;
       } else if (strcmp(argv[i], "-E") == 0) {
         flag_E = 1;
+      } else if (strcmp(argv[i], "-T") == 0) {
+        flag_T = 1;
+      } else if (strcmp(argv[i], "-v") == 0) {
+        flag_v = 1;
+      } else if (strcmp(argv[i], "-e") == 0) {
+        flag_v = 1;
+        flag_E = 1;
+      } else if (strcmp(argv[i], "-t") == 0) {
+        flag_v = 1;
+        flag_T = 1;
       } else {
         printf("Введен не действительный флаг\n");
         exit_status = 1;
@@ -48,8 +61,8 @@ int main(int argc, char *argv[]) {
       if (*argv[i] != '-') {
         file_found = 1;
 
-        if (print_file(argv[i], flag_n, flag_b, flag_s, flag_E, &line_number,
-                       &new_line, &check_empty_count) == 1) {
+        if (print_file(argv[i], flag_n, flag_b, flag_s, flag_E, flag_T, flag_v,
+                       &line_number, &new_line, &check_empty_count) == 1) {
           exit_status = 1;
         }
       }
@@ -65,7 +78,8 @@ int main(int argc, char *argv[]) {
 }
 
 int print_file(char *filename, int flag_n, int flag_b, int flag_s, int flag_E,
-               int *line_number, int *new_line, int *check_empty_count) {
+               int flag_T, int flag_v, int *line_number, int *new_line,
+               int *check_empty_count) {
   int exit_status = 0;
   FILE *file = fopen(filename, "r");
 
@@ -105,7 +119,32 @@ int print_file(char *filename, int flag_n, int flag_b, int flag_s, int flag_E,
         *new_line = 1;
       }
 
-      if (skip_char == 0) {
+      if (skip_char == 0 && flag_v == 1 && ch >= 0 && ch <= 31 && ch != '\n' &&
+          ch != '\t') {
+        putchar('^');
+        putchar(ch + 64);
+      }
+
+      else if (skip_char == 0 && flag_v == 1 && ch == 127) {
+        putchar('^');
+        putchar('?');
+      }
+
+      else if (skip_char == 0 && flag_v == 1 && ch > 127) {
+        int cur_code = ch - 128;
+        putchar('M');
+        putchar('-');
+
+        cur_code <= 31   ? printf("^%c", cur_code + 64)
+        : cur_code < 127 ? putchar(cur_code)
+                         : printf("^?");
+      }
+
+      else if (skip_char == 0 && flag_T == 1 && ch == '\t') {
+        printf("^I");
+      }
+
+      else if (skip_char == 0) {
         putchar(ch);
       }
 
