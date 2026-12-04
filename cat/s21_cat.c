@@ -11,6 +11,9 @@ struct CatFlags {
 };
 
 int set_falag(struct CatFlags *flags, int argc, char *argv[]);
+int set_short_flags(struct CatFlags *flags, char *argument);
+int set_long_flags(struct CatFlags *flags, char *argument);
+int check_blank(int ch, struct CatFlags *flags, int *check_empty_count);
 int print_file(char *filename, struct CatFlags flags, int *line_number,
                int *new_line, int *check_empty_count);
 
@@ -60,34 +63,64 @@ int set_falag(struct CatFlags *flags, int argc, char *argv[]) {
   int exit_status = 0;
   for (int i = 1; i < argc; i++) {
     if (*argv[i] == '-') {
-      if (strcmp(argv[i], "-n") == 0 || strcmp(argv[i], "--number") == 0) {
-        flags->flag_n = 1;
-      } else if (strcmp(argv[i], "-b") == 0 ||
-                 strcmp(argv[i], "--number-nonblank") == 0) {
-        flags->flag_b = 1;
-      } else if (strcmp(argv[i], "-s") == 0 ||
-                 strcmp(argv[i], "--squeeze-blank") == 0) {
-        flags->flag_s = 1;
-      } else if (strcmp(argv[i], "-E") == 0 ||
-                 strcmp(argv[i], "--show-ends") == 0) {
-        flags->flag_E = 1;
-      } else if (strcmp(argv[i], "-T") == 0 ||
-                 strcmp(argv[i], "--show-tabs") == 0) {
-        flags->flag_T = 1;
-      } else if (strcmp(argv[i], "-v") == 0 ||
-                 strcmp(argv[i], "--show-nonprinting") == 0) {
-        flags->flag_v = 1;
-      } else if (strcmp(argv[i], "-e") == 0) {
-        flags->flag_v = 1;
-        flags->flag_E = 1;
-      } else if (strcmp(argv[i], "-t") == 0) {
-        flags->flag_v = 1;
-        flags->flag_T = 1;
+      if (*(argv[i] + 1) == '-') {
+        exit_status |= set_long_flags(flags, argv[i]);
       } else {
-        printf("Введен не действительный флаг\n");
-        exit_status = 1;
+        exit_status |= set_short_flags(flags, argv[i]);
       }
     }
+  }
+  return exit_status;
+}
+
+int set_short_flags(struct CatFlags *flags, char *argument) {
+  int exit_status = 0;
+  if (argument[1] == '\0') {
+    exit_status = 1;
+  }
+  for (int i = 1; argument[i] != '\0'; i++) {
+    if (argument[i] == 'n') {
+      flags->flag_n = 1;
+    } else if (argument[i] == 'b') {
+      flags->flag_b = 1;
+    } else if (argument[i] == 's') {
+      flags->flag_s = 1;
+    } else if (argument[i] == 'E') {
+      flags->flag_E = 1;
+    } else if (argument[i] == 'T') {
+      flags->flag_T = 1;
+    } else if (argument[i] == 'v') {
+      flags->flag_v = 1;
+    } else if (argument[i] == 'e') {
+      flags->flag_v = 1;
+      flags->flag_E = 1;
+    } else if (argument[i] == 't') {
+      flags->flag_v = 1;
+      flags->flag_T = 1;
+    } else {
+      printf("Введен не действительный флаг\n");
+      exit_status = 1;
+    }
+  }
+  return exit_status;
+}
+int set_long_flags(struct CatFlags *flags, char *argument) {
+  int exit_status = 0;
+  if (strcmp(argument, "--number") == 0) {
+    flags->flag_n = 1;
+  } else if (strcmp(argument, "--number-nonblank") == 0) {
+    flags->flag_b = 1;
+  } else if (strcmp(argument, "--squeeze-blank") == 0) {
+    flags->flag_s = 1;
+  } else if (strcmp(argument, "--show-ends") == 0) {
+    flags->flag_E = 1;
+  } else if (strcmp(argument, "--show-tabs") == 0) {
+    flags->flag_T = 1;
+  } else if (strcmp(argument, "--show-nonprinting") == 0) {
+    flags->flag_v = 1;
+  } else {
+    printf("Введен не действительный флаг\n");
+    exit_status = 1;
   }
   return exit_status;
 }
@@ -104,19 +137,10 @@ int print_file(char *filename, struct CatFlags flags, int *line_number,
   } else {
     // printf("Файл открыт\n");
     int ch = fgetc(file);
+    int next_ch = fgetc(file);
 
     while (ch != EOF) {
-      int skip_char = 0;
-
-      if (ch == '\n') {
-        (*check_empty_count)++;
-      } else {
-        *check_empty_count = 0;
-      }
-
-      if (flags.flag_s == 1 && *check_empty_count > 2) {
-        skip_char = 1;
-      }
+      int skip_char = check_blank(ch, &flags, check_empty_count);
 
       if ((flags.flag_n == 1 || flags.flag_b == 1) && *new_line == 1 &&
           !(flags.flag_b == 1 && ch == '\n') && skip_char == 0) {
@@ -158,14 +182,30 @@ int print_file(char *filename, struct CatFlags flags, int *line_number,
         printf("^I");
       }
 
+      else if (skip_char == 0 && flags.flag_E == 1 && ch == '\r' &&
+               next_ch == '\n') {
+        printf("^M");
+      }
+
       else if (skip_char == 0) {
         putchar(ch);
       }
 
-      ch = fgetc(file);
+      ch = next_ch;
+      next_ch = fgetc(file);
     }
     fclose(file);
   }
 
   return exit_status;
+}
+
+int check_blank(int ch, struct CatFlags *flags, int *check_empty_count) {
+  if (ch == '\n') {
+    (*check_empty_count)++;
+  } else {
+    *check_empty_count = 0;
+  }
+
+  return flags->flag_s == 1 && *check_empty_count > 2;
 }
