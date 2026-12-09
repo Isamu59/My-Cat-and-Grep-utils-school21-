@@ -5,6 +5,7 @@
 #include <string.h>
 
 static int search_file(const char *filename, const char *pattern);
+static void search_lines(FILE *file, const regex_t *regex);
 
 int main(int argc, char *argv[]) {
   int exit_status = 0;
@@ -28,10 +29,6 @@ static int search_file(const char *filename, const char *pattern) {
     exit_status = 1;
 
   } else {
-    char *line = NULL;
-    size_t size = 0;
-    ssize_t length = 0;
-
     regex_t regex;
     int result = regcomp(&regex, pattern, 0);
 
@@ -39,19 +36,31 @@ static int search_file(const char *filename, const char *pattern) {
       exit_status = 1;
       fprintf(stderr, "Регулярное выражение не подготовлено\n");
     } else {
-      length = getline(&line, &size, file);
-
-      while (length != -1) {
-        printf("%s", line);
-        printf("Длина строки: %zd\n", length);
-        printf("Размер буфера: %zu\n", size);
-        length = getline(&line, &size, file);
-      }
+      search_lines(file, &regex);
       regfree(&regex);
     }
-
-    free(line);
     fclose(file);
   }
   return exit_status;
+}
+
+static void search_lines(FILE *file, const regex_t *regex) {
+  char *line = NULL;
+  size_t size = 0;  // размер буфера
+  ssize_t length = 0;
+
+  length = getline(&line, &size, file);
+
+  while (length != -1) {
+    if (line[length - 1] == '\n') {
+      line[length - 1] = '\0';
+    }
+    if (regexec(regex, line, 0, NULL, 0) == 0) {
+      printf("%s\n", line);
+    }
+
+    length = getline(&line, &size, file);
+  }
+
+  free(line);
 }
